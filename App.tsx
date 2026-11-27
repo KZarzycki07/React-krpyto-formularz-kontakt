@@ -1,157 +1,104 @@
- import { useEffect, useState } from "react";
-import { BrowserRouter, Routes, Route,NavLink } from 'react-router-dom'
-import Kontakt from "./kontakt";
-import Formularz from "./formularz";
-import "./Apps.css";
+import { useEffect, useState } from "react"
+import { Route, BrowserRouter, Routes, Link } from "react-router-dom"
+import Problemy from "./formularz"
+import View from "./WidokDashboard";
+import "./Apps.css"
 
-
-interface Product {
-name: string
-current_price: number
-price_change_percentage_24h: number
+export interface Reports {
+  id: number;
+  tytul: string;
+  opis: string;
+  kategoria: string;
+  status: boolean;
 }
 
-  function App() {
-    return (
-    <BrowserRouter>
-    <nav>
-  <NavLink id="nav1" to="/">Home</NavLink>
-  <NavLink id="nav2" to="/kontakt">Kontakt</NavLink>
-  <NavLink id="nav3" to="/formularz">Formularz</NavLink>
-    </nav>
+export type Category = 'Sprzet' | 'Internet' | 'Kod'
 
-<Routes>
-     <Route path="/" element={<Home />} />
-   <Route path="/kontakt" element={<Kontakt />}/>
-   <Route path="/formularz" element={<Formularz />} />
-</Routes>
+export function Dashboard() {
 
-    </BrowserRouter>
-    )
+  const [report, setreport] = useState<Reports[]>(() => {
+  const saved = localStorage.getItem("zgloszenia") 
 
+  if(saved) {
+    try {
+      return JSON.parse(saved)
+    } catch(error) {
+      console.error("Utrata zapisanych danych")
+    }
   }
 
-function Home() {
-
-    type LoadingOf = "Ładowanie" | "Błąd" | "Sukces"
-const [status, setStatus] = useState<LoadingOf>("Ładowanie")
-const [products, setProducts] = useState<Product[]>([])
-const [filter, setFilter] = useState<string>("")
-const [currency, setCurrency] = useState<string>("pln")
-
-useEffect(() => {
-
-let controller = new AbortController()
-let active = true
- async function pobieranie() {
-   try {
-    const data = await fetch(`https://api.coingecko.com/api/v3/coins/markets?vs_currency=${currency}&order=market_cap_desc&per_page=100&page=1`, {signal:controller.signal}) 
-
-    if(!data.ok) throw new Error
-    
-  const rozpakuj = await data.json()
-
-
-if(active) {
-  setProducts(rozpakuj)
-  setStatus("Sukces")
-}
-
-}catch(error) {
-if((error as Error).name !== 'AbortError') {
-  setStatus("Błąd")
-}
- 
-
-}   
-
- 
-  }
-
-
-  const refresh = setInterval(() => {
-    pobieranie()
-  }, 30000);
-
-pobieranie()
-
-
-return () => {
-  active = false
-  controller.abort()
-  clearInterval(refresh)
-
-
-}
-
-
-},[currency])
-
-  const filteer = products.filter((produkt) => 
-  produkt.name.toLowerCase().includes(filter.toLowerCase())
-)
-
-
-return (
-  <div>
-<input type="text" 
-value={filter}
-onChange={(e) => setFilter(e.target.value)}
-placeholder="Wyszukaj walute"
-/>
-
-   {status === "Ładowanie" && (
-  <div>
-    <AppLoader/>
-  </div>
-)
-
-}
-
-<select value={currency} onChange={(e) => setCurrency(e.target.value)}>
-<option value="usd">USD</option>
-<option value="pln">PLN</option>
-<option value="eur">EUR</option>
-</select>
+return [
+      {
+      id: 1,
+      tytul: "Problem z internetem",
+      opis: "Brak internetu",
+      kategoria: "Internet",
+      status: false
+    },
+    {
+      id: 2,
+      tytul: "Problem z React",
+      opis: "Niedopracowany AbortController w API",
+      kategoria: "Kod",
+      status: false
+    }
+  ]
+  })
 
 
 
-{status === "Sukces" && (
-  <>
-    <p style={{ color: 'green' }}>Dane pobrane poprawnie</p>
+  useEffect(() => {
+    localStorage.setItem("zgloszenia", JSON.stringify(report))
+  } ,[report])
+
   
-    <ul className="uklad">
-      {filteer.map((waluta) => (
-        <li key={waluta.name} className="grid">
-          <span>{waluta.name}</span>
-          <span>{waluta.current_price}</span>
-          <span
-            style={{ color: waluta.price_change_percentage_24h >= 0 ? 'green' : 'red' }}
-          >
-            {waluta.price_change_percentage_24h?.toFixed(2)}%
-          </span>
-        </li>
-      ))}
-    </ul>
-  </>
-)}
+  const Add = (nowe: Omit<Reports, "id" | "status">) => {
+    const NewReport: Reports = {
+      ...nowe,
+      id: Date.now(),
+      status: false,
+    }
+    setreport((prev) => [...prev, NewReport])
+  }
 
+  const ChangeStatus = (idStatus: number) => {
+    const newList = report.map((item) => {
+      if (item.id === idStatus) {
+        return { ...item, status: !item.status }
+      }
+      return item
+    })
+    setreport(newList)
+  }
 
-{status === 'Błąd' && (
-  <p style={{color: 'red'}}>Nastąpił błąd</p>
-)} 
+  const DeleteReport = (ProblemId: number) => {
+    const nowaLista = report.filter((item) => ProblemId !== item.id)
+    setreport(nowaLista)
+  }
 
+  return (
+    <BrowserRouter>
+      <nav>
+        <Link to={"/"}>Dashboard</Link>
+        <Link to={"/Add"}>Zgłoś problem</Link>
+      </nav>
 
-
-  </div>
-)
-
+      <Routes>
+        <Route 
+  path="/" 
+  element={
+    <View
+      reportlist={report} 
+      ChangeStatus={ChangeStatus} 
+      DeleteReport={DeleteReport} 
+    />
+  } 
+/>
+       
+        <Route path="/Add" element={<Problemy Add={Add} />} />
+      </Routes>
+    </BrowserRouter>
+  )
 }
 
-
-
-
-
-
-
-export default App
+export default Dashboard
